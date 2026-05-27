@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Pronunciation Grader (en-US)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+        }
+        h1 { color: #333; margin-bottom: 20px; }
+        .phrase-box {
+            font-size: 20px;
+            font-weight: bold;
+            color: #007BFF;
+            background-color: #e7f1ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        button {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        button:hover { background-color: #218838; }
+        button:disabled { background-color: #6c757d; }
+        .result-box { margin-top: 25px; text-align: left; }
+        .score { font-size: 24px; font-weight: bold; text-align: center; margin-top: 10px; }
+        .good { color: #28a745; }
+        .try-again { color: #dc3545; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>AI Pronunciation Grader</h1>
+    <p>Hãy đọc to câu tiếng Anh dưới đây (Chuẩn Mỹ):</p>
+    <p><i>Read the following English sentence aloud (US Accent):</i></p>
+    
+    <div class="phrase-box" id="targetPhrase">Beautiful weather we are having today.</div>
+    
+    <button id="startBtn">🎤 Bắt đầu nói (Start Speaking)</button>
+    
+    <div class="result-box">
+        <p><strong>Bạn đã nói (You said):</strong> <span id="transcriptText" style="color: #555;">...</span></p>
+        <div class="score" id="scoreResult"></div>
+    </div>
+</div>
+
+<script>
+    // Kiểm tra hỗ trợ trình duyệt (Check browser support)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        alert("Trình duyệt của bạn không hỗ trợ Web Speech API. Vui lòng dùng Google Chrome.");
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-US'; // Thiết lập chuẩn Anh-Mỹ (Set US English)
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    const startBtn = document.getElementById('startBtn');
+    const targetPhrase = document.getElementById('targetPhrase').innerText.trim();
+    const transcriptText = document.getElementById('transcriptText');
+    const scoreResult = document.getElementById('scoreResult');
+
+    startBtn.addEventListener('click', () => {
+        recognition.start();
+        startBtn.textContent = "Đang lắng nghe... (Listening...)";
+        startBtn.disabled = true;
+        scoreResult.textContent = "";
+        transcriptText.textContent = "...";
+    });
+
+    recognition.onresult = (event) => {
+        const userSpeech = event.results[0][0].transcript;
+        transcriptText.textContent = userSpeech;
+        
+        // Tính điểm số (Calculate score)
+        const score = calculateAccuracy(targetPhrase, userSpeech);
+        
+        // Hiển thị kết quả (Display results)
+        scoreResult.textContent = `Điểm số (Score): ${score}%`;
+        if (score >= 80) {
+            scoreResult.className = "score good";
+        } else {
+            scoreResult.className = "score try-again";
+        }
+    };
+
+    recognition.onspeechend = () => {
+        recognition.stop();
+        resetButton();
+    };
+
+    recognition.onerror = (event) => {
+        console.error(event.error);
+        alert("Đã xảy ra lỗi nhận diện: " + event.error);
+        resetButton();
+    };
+
+    function resetButton() {
+        startBtn.textContent = "🎤 Bắt đầu nói (Start Speaking)";
+        startBtn.disabled = false;
+    }
+
+    // Thuật toán tính độ tương đồng Levenshtein Distance (Levenshtein Distance Algorithm)
+    function calculateAccuracy(s1, s2) {
+        s1 = s1.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"").trim();
+        s2 = s2.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"").trim();
+        
+        if (s1 === s2) return 100;
+        if (s1.length === 0 || s2.length === 0) return 0;
+
+        const costs = [];
+        for (let i = 0; i <= s1.length; i++) {
+            let lastValue = i;
+            for (let j = 0; j <= s2.length; j++) {
+                if (i == 0) costs[j] = j;
+                else {
+                    if (j > 0) {
+                        let newValue = costs[j - 1];
+                        if (s1.charAt(i - 1) != s2.charAt(j - 1))
+                            newValue = Math.min(Math.min(newValue, lastValue), costs[j]) + 1;
+                        costs[j - 1] = lastValue;
+                        lastValue = newValue;
+                    }
+                }
+            }
+            if (i > 0) costs[s2.length] = lastValue;
+        }
+        
+        const distance = costs[s2.length];
+        const maxLength = Math.max(s1.length, s2.length);
+        const similarity = ((maxLength - distance) / maxLength) * 100;
+        return Math.round(similarity);
+    }
+</script>
+
+</body>
+</html>
